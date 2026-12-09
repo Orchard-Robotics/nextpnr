@@ -291,24 +291,32 @@ struct MachXO2Bitgen
         return tiles;
     }
 
-    void set_pip(ChipConfig &cc, PipId pip)
+    void set_single_pip(ChipConfig &cc, PipId pip)
     {
         std::string tile = uarch->get_pip_tilename(pip);
-        std::string tile_type = IdString(chip_pip_info(ctx->chip_info, pip).type).str(ctx);
         Loc loc = tile_loc(pip.tile);
         std::string source = get_trellis_wirename(loc, ctx->getPipSrcWire(pip));
         std::string sink = get_trellis_wirename(loc, ctx->getPipDstWire(pip));
         cc.tiles[tile].add_arc(sink, source);
+    }
 
-        // Special case pips whose config bits are spread across tiles.
-        if (source == "G_PCLKCIBVIQT0" && sink == "G_VPRXCLKI0") {
-            if (tile_type == "CENTER7") {
-                cc.tiles[uarch->get_tile_by_type("CENTER8")].add_arc(sink, source);
-            } else if (tile_type == "CENTER8") {
-                cc.tiles[uarch->get_tile_by_type("CENTER7")].add_arc(sink, source);
-            } else {
-                NPNR_ASSERT_FALSE("Tile does not contain special-cased pip");
-            }
+    void set_pip(ChipConfig &cc, PipId pip)
+    {
+        set_single_pip(cc, pip);
+
+        // Some arcs have config bits spread across several tiles, e.g. the
+        // center mux input to primary clock 0 (G_VPRXCLKI0), whose bits are in
+        // CENTER7 and CENTER8 on the 1200/2000 and in CENTER3 and
+        // CENTER_B_CIB_256 on the 256. Project Trellis then lists the arc in
+        // each of those tiles, giving parallel pips between the same two wires:
+        // the router binds only one of them, so set the others too.
+        WireId src = ctx->getPipSrcWire(pip), dst = ctx->getPipDstWire(pip);
+        for (PipId other : ctx->getPipsUphill(dst)) {
+            if (other == pip || ctx->getPipSrcWire(other) != src)
+                continue;
+            if (is_fixed_pip(chip_pip_info(ctx->chip_info, other).flags))
+                continue;
+            set_single_pip(cc, other);
         }
     }
 
@@ -488,7 +496,12 @@ struct MachXO2Bitgen
         if (cen != nullptr) {
             std::string belname = bel_name(ci->bel);
             Loc loc = ctx->getBelLocation(ci->bel);
-            std::string dcc_tile = uarch->get_tile_by_type_loc(loc.y - 2, loc.x, dcc);
+            std::string dcc_tile;
+            if (uarch->has_tile_type_loc(loc.y, loc.x, "CENTER_T_CIB_256"))
+                // LCMXO2-256: DCCs and their enable bits share a tile.
+                dcc_tile = uarch->get_tile_by_type_loc(loc.y, loc.x, "CENTER_T_CIB_256");
+            else
+                dcc_tile = uarch->get_tile_by_type_loc(loc.y - 2, loc.x, dcc);
             cc.tiles[dcc_tile].add_enum(belname + ".MODE", "DCCA");
         }
     }

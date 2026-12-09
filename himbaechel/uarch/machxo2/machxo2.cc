@@ -183,6 +183,17 @@ const MachXO2TileExtraDataPOD *tile_extra_data(const ChipInfoPOD *chip, int tile
     return reinterpret_cast<const MachXO2TileExtraDataPOD *>(chip->tile_insts[tile].extra_data.get());
 }
 
+bool MachXO2Impl::has_tile_type_loc(int row, int col, const std::string &type) const
+{
+    IdString type_id = ctx->id(type);
+    auto tileloc = tile_extra_data(ctx->chip_info, tile_by_xy(ctx->chip_info, col, row));
+    for (auto &tn : tileloc->tiles) {
+        if (tn.type == type_id.index)
+            return true;
+    }
+    return false;
+}
+
 std::string MachXO2Impl::get_tile_by_type_loc(int row, int col, const std::string &type) const
 {
     IdString type_id = ctx->id(type);

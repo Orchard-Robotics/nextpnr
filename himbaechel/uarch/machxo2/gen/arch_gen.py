@@ -335,7 +335,12 @@ def main():
         for bel in rg.tiles[pytrellis.Location(x, y)].bels:
             if rg.to_str(bel.name) in BEL_TILE_TYPES:
                 return BEL_TILE_TYPES[rg.to_str(bel.name)]
-        return "+".join(t.info.type for t in chip.get_tiles_by_position(y, x))
+        name = "+".join(t.info.type for t in chip.get_tiles_by_position(y, x))
+        # On the LCMXO2-256 the DCMs sit in one of several CIB_PIC_B_DUMMY_256
+        # tiles (the nominal center); give that one its own tile type.
+        if name == "CIB_PIC_B_DUMMY_256" and any(rg.to_str(b.type) == "DCMA" for b in rg.tiles[pytrellis.Location(x, y)].bels):
+            name += "_DCM"
+        return name
 
     # tile type is shared and wires are copied in tile when needed to
     # connect out of tile, nodes will keep these connected

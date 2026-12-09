@@ -128,6 +128,7 @@ struct MachXO2Impl : HimbaechelAPI
     // Bitstream
     void write_bitstream(const std::string &text_config_file);
 
+    bool has_tile_type_loc(int row, int col, const std::string &type) const;
     std::string get_tile_by_type_loc(int row, int col, const std::string &type) const;
     std::string get_tile_by_type_loc(int row, int col, const std::set<std::string> &type) const;
     std::string get_tile_by_type(const std::string &type) const;
